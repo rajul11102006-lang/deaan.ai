@@ -1,0 +1,140 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DEEAN AI Motion Control</title>
+<script type="importmap">
+{
+  "imports": {
+    "@gradio/client": "https://esm.sh/@gradio/client"
+  }
+}
+</script>
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;padding:22px;
+  background:#090914;color:white;
+  font-family:Arial,sans-serif;
+}
+main{max-width:650px;margin:auto}
+h1{text-align:center;color:#b68cff;font-size:34px}
+p{text-align:center;color:#aaa}
+.panel{
+  background:#171729;padding:22px;
+  border-radius:18px;margin-top:25px;
+}
+label{display:block;margin:18px 0 9px}
+input,button{
+  width:100%;padding:14px;
+  border:0;border-radius:10px;
+}
+input{background:#25253c;color:white}
+button{
+  margin-top:22px;background:#9555ed;
+  color:white;font-weight:bold;font-size:16px;
+  cursor:pointer;
+}
+button:disabled{opacity:.5}
+#status{color:#d5b9ff;white-space:pre-wrap}
+video{width:100%;margin-top:18px;border-radius:12px}
+a{color:#d5b9ff}
+</style>
+</head>
+<body>
+<main>
+<h1>DEEAN AI</h1>
+<p>AI MOTION CONTROL STUDIO</p>
+
+<div class="panel">
+<label>Upload Foto Karakter</label>
+<input id="photo" type="file" accept="image/*">
+
+<label>Upload Video Gerakan</label>
+<input id="motion" type="file" accept="video/*">
+
+<button id="generate">GENERATE VIDEO</button>
+
+<p id="status">Siap digunakan.</p>
+<div id="result"></div>
+</div>
+</main>
+
+<script type="module">
+import {Client,handle_file} from "@gradio/client";
+
+const btn=document.getElementById("generate");
+const status=document.getElementById("status");
+
+btn.onclick=async()=>{
+ const photo=document.getElementById("photo").files[0];
+ const motion=document.getElementById("motion").files[0];
+
+ if(!photo||!motion){
+   status.textContent="Upload foto dan video terlebih dahulu.";
+   return;
+ }
+
+ btn.disabled=true;
+ status.textContent="Menghubungkan ke AI...";
+
+ try{
+   const client=await Client.connect(
+     "hugging-apps/wan2-2-animate-2-14b"
+   );
+
+   status.textContent="AI sedang membuat video. Mohon tunggu...";
+
+   const result=await client.predict("/animate",{
+     image:handle_file(photo),
+     driving_video:handle_file(motion),
+     prompt:"a person",
+     max_seconds:2.0,
+     height:480,
+     width:384,
+     num_inference_steps:6,
+     guidance_scale:1.0,
+     sample_shift:5.0,
+     negative_prompt:"low quality, blurry, distorted, deformed",
+     seed:0
+   });
+
+   const findVideo=(v)=>{
+     if(!v)return null;
+     if(Array.isArray(v)){
+       for(const x of v){
+         const r=findVideo(x);
+         if(r)return r;
+       }
+     }
+     if(typeof v==="object"){
+       if(v.url)return v.url;
+       for(const x of Object.values(v)){
+         const r=findVideo(x);
+         if(r)return r;
+       }
+     }
+     return null;
+   };
+
+   const url=findVideo(result.data);
+   if(!url)throw new Error("Video tidak ditemukan.");
+
+   document.getElementById("result").innerHTML=
+     `<video controls src="${url}"></video>
+      <a href="${url}" download="deean-ai.mp4">
+      DOWNLOAD VIDEO</a>`;
+
+   status.textContent="Video berhasil dibuat!";
+
+ }catch(e){
+   status.textContent="Gagal: "+e.message;
+ }finally{
+   btn.disabled=false;
+ }
+};
+</script>
+</body>
+</html>
